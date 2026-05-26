@@ -31,9 +31,14 @@ Route::middleware(['auth:api'])->prefix('v1')->group(function () {
         Route::get('/patients', [PatientController::class, 'index']);
         Route::get('/patient/{patientId}', [PatientController::class, 'show']);
         Route::post('/patient', [PatientController::class, 'store']);
+
         Route::get('/notes/{patientId}', [NoteController::class, 'getPatientNotes']);
         Route::post('/note/{patientId}', [NoteController::class, 'store']);
+
         Route::get('/nodules/{patientId}', [NoduleController::class, 'getPatientNodules']);
+        Route::get('/scans/{scanId}/nodules', [NoduleController::class, 'getByScan']);
+        Route::get('/nodule/{id}', [NoduleController::class, 'show']);
+
         Route::post('/scans/upload', [ScanController::class, 'upload']);
     });
 

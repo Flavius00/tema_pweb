@@ -20,6 +20,7 @@ class Nodule extends Model
         'coordonates',
         'confidance',
         'contrast',
+        'gif_url',
     ];
 
     protected function casts(): array

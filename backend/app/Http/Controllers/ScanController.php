@@ -8,6 +8,7 @@ use App\Http\Requests\UploadScanRequest;
 use App\Models\Patient;
 use App\Models\Scan;
 use Illuminate\Http\JsonResponse;
+use App\Jobs\ProcessCtScanJob;
 
 class ScanController extends Controller
 {
@@ -24,7 +25,7 @@ class ScanController extends Controller
 
         $patient->update(['status' => 'Processing', 'last_scan' => now()]);
 
-        //TODO: Implementați logica de procesare a scanării CT folosind un Job asincron care va apela motorul Python pentru segmentare și detecție nodulară.
+        ProcessCtScanJob::dispatch($scan);
 
         return response()->json([
             'status' => 'success',

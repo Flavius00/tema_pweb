@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
 
 use App\Models\Nodule;
 use App\Models\Scan;
 use App\Http\Requests\StoreNoduleRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
-use App\Http\Controllers\Controller;
 
 class NoduleController extends Controller
 {

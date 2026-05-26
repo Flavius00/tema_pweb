@@ -7,7 +7,7 @@ const Navbar = () => {
     const [isProfileOpen, setIsProfileOpen] = useState(false);
 
     const user = {
-        role: 'admin'
+        role: 'doctor',
     };
 
     const isActive = (path) => location.pathname === path;

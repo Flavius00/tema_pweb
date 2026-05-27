@@ -12,7 +12,7 @@ class CheckRole
     /**
      * Gestionează o cerere primită.
      */
-    public function handle(Request $request, Closure $next, array ...$roles): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
 

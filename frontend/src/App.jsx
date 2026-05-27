@@ -28,7 +28,7 @@ function App() {
         <Route element={<NavbarLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/users/create" element={<Register />} />
-          <Route path="/patient-details" element={<PatientDetails />} />
+          <Route path="/patient-details/:id" element={<PatientDetails />} />
           <Route path="/users" element={<ListUsers />} />
           <Route path="/patients" element={<ListPatients />} />
           <Route path="/patients/create" element={<CreatePatient />} />

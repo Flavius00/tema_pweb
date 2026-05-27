@@ -23,7 +23,8 @@ class StoreUserRequest extends FormRequest
         return [
             'first_name' => 'required|string|max:255',
             'last_name'  => 'required|string|max:255',
-            'username'   => 'required|string|alpha_num|min:3|unique:users,username',
+            'color'     => 'required|string|regex:/^#[0-9a-fA-F]{6}$/',
+            'username'   => 'required|string|regex:/^[a-zA-Z0-9._]+$/|min:3|unique:users,username',
             'email'      => 'required|email|unique:users,email',
             'password'   => 'required|string|min:6',
             'role'       => 'required|string|in:doctor, admin',

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiFetch } from '../../utils/api'; // Adăugăm importul pentru apelurile API
 
 const CreateUser = () => {
   const navigate = useNavigate();
@@ -20,7 +21,7 @@ const CreateUser = () => {
     email: '',
     password: '',
     role: 'doctor',
-    colour: generateRandomColor(), 
+    color: generateRandomColor(), // Aceasta va fi trimisă direct la backend
     department: 'Pulmonology',
     verified: false
   });
@@ -30,10 +31,23 @@ const CreateUser = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Date trimise către DB:", formData);
-    navigate('/login');
+    
+    try {
+      // Trimitem datele către backend
+      await apiFetch('/user', {
+        method: 'POST',
+        body: JSON.stringify(formData),
+      });
+
+      alert('Staff account created successfully!');
+      navigate('/users'); // Ne întoarcem la lista de utilizatori
+      
+    } catch (error) {
+      console.error('Eroare la crearea contului:', error);
+      alert('Eroare: ' + error.message);
+    }
   };
 
   return (
@@ -139,20 +153,17 @@ const CreateUser = () => {
               onChange={handleChange}
               className="w-full px-4 py-3 bg-[#262626] border border-white/10 rounded-xl text-white outline-none focus:border-[#FE5D26] appearance-none cursor-pointer"
             >
-              <option value="Cardiology">Cardiology</option>
               <option value="Pulmonology">Pulmonology</option>
-              <option value="Radiology">Radiology</option>
-              <option value="Neurology">Neurology</option>
             </select>
           </div>
 
-          {/* Avatar Colour Picker with Random Default */}
+          {/* Avatar color Picker with Random Default */}
           <div className="md:col-span-2">
             <div className="flex justify-between items-center mb-2">
-              <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest">Profile Accent Colour</label>
+              <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest">Profile Accent color</label>
               <button
                 type="button"
-                onClick={() => setFormData(prev => ({ ...prev, colour: generateRandomColor() }))}
+                onClick={() => setFormData(prev => ({ ...prev, color: generateRandomColor() }))}
                 className="text-[10px] font-bold text-[#FE5D26] hover:text-white transition-colors uppercase tracking-tight"
               >
                 Generate New
@@ -160,14 +171,14 @@ const CreateUser = () => {
             </div>
             <div className="flex gap-4 items-center bg-[#262626] p-3 rounded-xl border border-white/10 transition-all">
               <input
-                name="colour"
+                name="color"
                 type="color"
-                value={formData.colour}
+                value={formData.color}
                 onChange={handleChange}
                 className="w-12 h-12 bg-transparent border-none cursor-pointer rounded-lg overflow-hidden"
               />
               <div className="flex flex-col">
-                <span className="text-xs text-white font-mono font-bold tracking-wider">{formData.colour.toUpperCase()}</span>
+                <span className="text-xs text-white font-mono font-bold tracking-wider">{formData.color.toUpperCase()}</span>
                 <span className="text-[10px] text-gray-500">This color will represent the user in clinical tables.</span>
               </div>
             </div>

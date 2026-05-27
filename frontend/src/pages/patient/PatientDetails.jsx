@@ -1,49 +1,181 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import {
     MagnifyingGlassIcon,
     ArrowsPointingOutIcon,
     ArrowUpTrayIcon,
     PencilSquareIcon,
-    ChevronRightIcon
+    ChevronRightIcon,
+    XMarkIcon,
+    PlusIcon,
+    MinusIcon,
+    ChevronLeftIcon
 } from '@heroicons/react/24/outline';
+import { apiFetch } from '../../utils/api';
 
 const PatientDetails = () => {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const [patient, setPatient] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
+    
+    // Stări pentru galerie
+    const [currentGifIndex, setCurrentGifIndex] = useState(0);
+    
+    // Stări pentru Modal Zoom
+    const [isZoomModalOpen, setIsZoomModalOpen] = useState(false);
+    const [zoomLevel, setZoomLevel] = useState(1);
+
+    // Stări pentru formulare (notițe / upload)
+    const [noteText, setNoteText] = useState('');
+    const [isUploading, setIsUploading] = useState(false);
+
+    const fetchPatientData = async () => {
+        try {
+            const data = await apiFetch(`/patient/${id}`);
+            setPatient(data);
+        } catch (err) {
+            console.error('Eroare la aducerea datelor:', err);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (id) fetchPatientData();
+    }, [id]);
+
+    const handleAddNote = async () => {
+        if (!noteText.trim()) return;
+        try {
+            await apiFetch(`/note/${id}`, {
+                method: 'POST',
+                body: JSON.stringify({ note: noteText }),
+            });
+            setNoteText('');
+            fetchPatientData(); // Reîncărcăm datele
+        } catch (err) {
+            alert('Eroare la adăugarea notiței: ' + err.message);
+        }
+    };
+
+    const handleFileUpload = async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        setIsUploading(true);
+        const formData = new FormData();
+        formData.append('ct_file', file);
+        formData.append('patient_id', id);
+
+        try {
+            await apiFetch('/scans/upload', {
+                method: 'POST',
+                body: formData, // fetch va seta automat Content-Type la multipart/form-data
+            });
+            alert('Volumul CT a fost salvat. Procesarea a început.');
+            fetchPatientData();
+        } catch (err) {
+            alert('Eroare la încărcare: ' + err.message);
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    // Obținem doar nodulii care au un GIF generat
+    const validGifs = patient?.nodules?.filter(n => n.gif_path) || [];
+    
+    // Funcție utilitară pentru a construi URL-ul imaginii din backend
+    const getImageUrl = (path) => {
+        if (!path) return '';
+        if (path.startsWith('http')) return path;
+        return `http://localhost:8000/storage/${path.replace('public/', '')}`;
+    };
+
+    const handlePrevGif = () => {
+        setCurrentGifIndex((prev) => (prev > 0 ? prev - 1 : validGifs.length - 1));
+    };
+
+    const handleNextGif = () => {
+        setCurrentGifIndex((prev) => (prev < validGifs.length - 1 ? prev + 1 : 0));
+    };
+
+    const openZoomModal = () => {
+        if (validGifs.length > 0) {
+            setZoomLevel(1);
+            setIsZoomModalOpen(true);
+        }
+    };
+
+    if (isLoading || !patient) return <div className="text-white text-center p-20 font-bold tracking-widest uppercase text-xs">Loading clinical data...</div>;
+
     return (
         <div className="min-h-screen bg-[#121212] text-white font-sans p-12">
-            <main className="max-w-[1500px] mx-auto">
+            <main className="max-w-[1500px] mx-auto relative">
+
+                {/* MODAL PENTRU ZOOM */}
+                {isZoomModalOpen && validGifs.length > 0 && (
+                    <div className="fixed inset-0 z-50 bg-[#0a0a0a]/95 flex flex-col items-center justify-center backdrop-blur-sm">
+                        {/* Bara de control sus */}
+                        <div className="absolute top-6 right-8 flex items-center gap-4 z-50">
+                            <div className="flex bg-[#1A1A1A] border border-white/10 rounded-lg p-1">
+                                <button onClick={() => setZoomLevel(prev => Math.max(0.5, prev - 0.25))} className="p-2 hover:bg-white/10 rounded-md transition-all">
+                                    <MinusIcon className="w-5 h-5 text-gray-400 hover:text-white" />
+                                </button>
+                                <div className="flex items-center px-4 text-xs font-bold text-gray-500">{(zoomLevel * 100).toFixed(0)}%</div>
+                                <button onClick={() => setZoomLevel(prev => Math.min(4, prev + 0.25))} className="p-2 hover:bg-white/10 rounded-md transition-all">
+                                    <PlusIcon className="w-5 h-5 text-gray-400 hover:text-white" />
+                                </button>
+                            </div>
+                            <button onClick={() => setIsZoomModalOpen(false)} className="p-3 bg-[#FE5D26]/10 hover:bg-[#FE5D26] text-[#FE5D26] hover:text-white border border-[#FE5D26]/20 rounded-lg transition-all">
+                                <XMarkIcon className="w-6 h-6" />
+                            </button>
+                        </div>
+                        
+                        {/* Container cu overflow pentru scroll când e dat zoom in */}
+                        <div className="w-full h-full overflow-auto flex items-center justify-center">
+                            <img 
+                                src={getImageUrl(validGifs[currentGifIndex].gif_path)} 
+                                alt={`Nodul ${currentGifIndex + 1}`}
+                                style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'center center', transition: 'transform 0.2s ease-out' }}
+                                className="max-w-4xl max-h-[80vh] object-contain rounded-xl shadow-2xl"
+                            />
+                        </div>
+                    </div>
+                )}
 
                 <div className="flex justify-between items-start mb-14">
                     <div>
                         <div className="flex items-center gap-3 text-[10px] font-bold tracking-[0.2em] uppercase mb-5">
                             <span className="text-gray-600">Medical Id</span>
-                            <span className="text-[#4FA5E8]">#CL-8829-X</span>
+                            <span className="text-[#4FA5E8]">{patient.patient_id}</span>
                             <span className="text-gray-800">•</span>
-                            <span className="text-gray-600 font-bold">Active Observation</span>
+                            <span className="text-gray-600 font-bold">{patient.status}</span>
                         </div>
-                        <h1 className="text-5xl font-semibold mb-10 tracking-tight">Elena Vancea</h1>
+                        <h1 className="text-5xl font-semibold mb-10 tracking-tight">{patient.name}</h1>
 
                         <div className="flex gap-16">
                             <div>
                                 <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">Age</p>
-                                <p className="text-base font-medium text-gray-200">58 Years</p>
+                                <p className="text-base font-medium text-gray-200">{patient.age} Years</p>
                             </div>
                             <div>
-                                <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">Patient ID</p>
-                                <p className="text-base font-medium text-gray-200 tracking-tight">P-9120-XT</p>
+                                <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">Doctor Assigned</p>
+                                <p className="text-base font-medium text-gray-200 tracking-tight">{patient.doctor ? `Dr. ${patient.doctor.last_name}` : 'Unassigned'}</p>
                             </div>
                             <div>
                                 <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest mb-1.5">Last Scan</p>
-                                <p className="text-base font-medium text-gray-200">Oct 24, 2023</p>
+                                <p className="text-base font-medium text-gray-200">{patient.last_scan ? new Date(patient.last_scan).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No scan'}</p>
                             </div>
                         </div>
                     </div>
 
                     <div className="flex gap-3">
-                        <button className="px-6 py-3.5 bg-[#1A1A1A] border border-white/5 rounded-xl text-xs font-bold hover:bg-[#222] transition-all text-gray-300">
-                            Download Report
+                        <button onClick={() => navigate('/patients')} className="px-6 py-3.5 bg-[#1A1A1A] border border-white/5 rounded-xl text-xs font-bold hover:bg-[#222] transition-all text-gray-300">
+                            Back to List
                         </button>
                         <button className="px-7 py-3.5 bg-[#FE5D26] rounded-xl text-xs font-bold hover:bg-[#e45222] transition-all shadow-lg shadow-[#FE5D26]/10">
-                            Start Evaluation
+                            Download Report
                         </button>
                     </div>
                 </div>
@@ -58,22 +190,54 @@ const PatientDetails = () => {
                                     <h3 className="text-xl font-bold tracking-tight">Anatomical Mapping</h3>
                                 </div>
                                 <div className="flex gap-2">
-                                    <button className="p-2.5 bg-[#1C1C1C] border border-white/10 rounded-lg text-gray-500 hover:text-white transition-colors">
+                                    <button className="p-2.5 bg-[#1C1C1C] border border-white/10 rounded-lg text-gray-500 hover:text-white transition-colors cursor-not-allowed">
                                         <ArrowsPointingOutIcon className="w-5 h-5" />
                                     </button>
-                                    <button className="p-2.5 bg-[#1C1C1C] border border-white/10 rounded-lg text-gray-500 hover:text-white transition-colors">
+                                    {/* Butonul de Lupa deschide modalul de zoom */}
+                                    <button onClick={openZoomModal} className="p-2.5 bg-[#1C1C1C] border border-white/10 rounded-lg text-gray-500 hover:text-[#FE5D26] transition-colors">
                                         <MagnifyingGlassIcon className="w-5 h-5" />
                                     </button>
                                 </div>
                             </div>
 
-                            <div className="flex justify-center gap-16 py-10">
-                                <div className="w-36 h-144 border-[4px] border-[#5B4139] rounded-t-[100px] rounded-b-[40px] relative bg-gradient-to-b from-white/[0.02] to-transparent">
-                                    <div className="absolute top-1/4 left-1/3 w-4 h-4 bg-[#FF3D00] rounded-full shadow-[0_0_20px_rgba(255,61,0,0.9)] border-2 border-white/20"></div>
-                                </div>
-                                <div className="w-36 h-144 border-[4px] border-[#5B4139] rounded-t-[100px] rounded-b-[40px] relative bg-gradient-to-b from-white/[0.02] to-transparent">
-                                    <div className="absolute top-1/2 right-1/4 w-4 h-4 bg-[#00E5FF] rounded-full shadow-[0_0_20px_rgba(0,229,255,0.9)] border-2 border-white/20"></div>
-                                </div>
+                            {/* GALERIE IMAGINI (Înlocuiește elementele CSS) */}
+                            <div className="flex justify-center items-center py-10 relative w-full h-[400px]">
+                                {validGifs.length > 0 ? (
+                                    <>
+                                        {/* Săgeată stânga */}
+                                        {validGifs.length > 1 && (
+                                            <button onClick={handlePrevGif} className="absolute left-0 p-3 bg-black/50 hover:bg-[#FE5D26] rounded-full border border-white/10 transition-all z-10 text-white">
+                                                <ChevronLeftIcon className="w-6 h-6" />
+                                            </button>
+                                        )}
+                                        
+                                        <div className="w-full h-full flex flex-col items-center justify-center cursor-zoom-in" onClick={openZoomModal}>
+                                            <img 
+                                                src={getImageUrl(validGifs[currentGifIndex].gif_path)} 
+                                                alt="Nodul Segmentat" 
+                                                className="max-h-full max-w-full object-contain rounded-xl shadow-lg border border-white/5" 
+                                            />
+                                            <div className="mt-4 flex gap-2">
+                                                {validGifs.map((_, i) => (
+                                                    <div key={i} className={`w-2 h-2 rounded-full transition-all ${i === currentGifIndex ? 'bg-[#FE5D26] scale-125' : 'bg-gray-600'}`} />
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Săgeată dreapta */}
+                                        {validGifs.length > 1 && (
+                                            <button onClick={handleNextGif} className="absolute right-0 p-3 bg-black/50 hover:bg-[#FE5D26] rounded-full border border-white/10 transition-all z-10 text-white">
+                                                <ChevronRightIcon className="w-6 h-6" />
+                                            </button>
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className="w-full h-full flex items-center justify-center border border-dashed border-white/10 rounded-xl bg-white/[0.01]">
+                                        <p className="text-gray-500 text-sm font-bold uppercase tracking-widest">
+                                            {patient.status === 'Processing' ? 'CT Scan in processing...' : 'No segmentations available'}
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -83,7 +247,11 @@ const PatientDetails = () => {
                                 <span className="flex items-center gap-2 tracking-tighter"><div className="w-1.5 h-1.5 bg-gray-700 rounded-full"></div> 0.625 mm Thickness</span>
                             </div>
                             <div className="text-gray-500 tracking-tighter">
-                                AI Confidence: <span className="text-white">98.2%</span>
+                                AI Confidence: <span className="text-white">
+                                    {validGifs.length > 0 && validGifs[currentGifIndex].confidence 
+                                        ? `${(validGifs[currentGifIndex].confidence * 100).toFixed(1)}%` 
+                                        : 'N/A'}
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -91,32 +259,42 @@ const PatientDetails = () => {
                     <div className="col-span-4 flex flex-col gap-8">
 
                         <div className="bg-[#161616] rounded-2xl border border-white/5 p-10">
-                            <p className="text-[10px] font-bold text-gray-600 uppercase tracking-[0.2em] mb-8">Nodule Inventory</p>
+                            <div className="flex justify-between items-center mb-8">
+                                <p className="text-[10px] font-bold text-gray-600 uppercase tracking-[0.2em]">Nodule Inventory</p>
+                                <span className="text-[10px] bg-[#222] text-gray-400 px-2 py-1 rounded-md font-bold">{patient.nodules?.length || 0} found</span>
+                            </div>
 
-                            <div className="space-y-4">
-                                <div className="p-5 bg-[#1C1C1C] rounded-xl border border-white/5 border-l-4 border-l-[#FE5D26] group cursor-pointer hover:bg-[#222] transition-all">
-                                    <div className="flex justify-between items-center mb-4">
-                                        <h4 className="font-bold text-sm text-gray-200">Nodule A-1</h4>
-                                        <span className="text-[9px] bg-[#FE5D26]/10 text-[#FE5D26] px-2 py-0.5 rounded font-black uppercase tracking-tighter">High Risk</span>
+                            <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                                {patient.nodules && patient.nodules.map((nodule, index) => (
+                                    <div 
+                                        key={nodule.id} 
+                                        onClick={() => {
+                                            // Când dai click pe inventar, schimbă și imaginea din stânga
+                                            const gifIndex = validGifs.findIndex(g => g.id === nodule.id);
+                                            if (gifIndex !== -1) setCurrentGifIndex(gifIndex);
+                                        }}
+                                        className={`p-5 bg-[#1C1C1C] rounded-xl border border-white/5 group cursor-pointer hover:bg-[#222] transition-all 
+                                        ${nodule.risk_status === 'high' ? 'border-l-4 border-l-[#FE5D26]' : ''} 
+                                        ${validGifs[currentGifIndex]?.id === nodule.id ? 'ring-1 ring-[#FE5D26]/50 bg-[#222]' : ''}`}
+                                    >
+                                        <div className="flex justify-between items-center mb-4">
+                                            <h4 className={`font-bold text-sm ${validGifs[currentGifIndex]?.id === nodule.id ? 'text-[#FE5D26]' : 'text-gray-200'}`}>
+                                                {nodule.nodule_name || `Nodule ${index + 1}`}
+                                            </h4>
+                                            <span className={`text-[9px] px-2 py-0.5 rounded font-black uppercase tracking-tighter ${nodule.risk_status === 'high' ? 'bg-[#FE5D26]/10 text-[#FE5D26]' : 'bg-gray-800/50 text-gray-600'}`}>
+                                                {nodule.risk_status || 'Stable'}
+                                            </span>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2 text-[9px] font-bold text-gray-500 uppercase tracking-[0.1em]">
+                                            <div><p className="mb-1 opacity-60">Vol:</p><p className="text-gray-300">{nodule.volume || '--'} mm³</p></div>
+                                            <div><p className="mb-1 opacity-60">Diam:</p><p className="text-gray-300">{nodule.diameter || '--'} mm</p></div>
+                                            <div><p className="mb-1 opacity-60">Pos:</p><p className="text-gray-300 truncate" title={nodule.coordinates}>{nodule.coordinates || 'N/A'}</p></div>
+                                        </div>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-2 text-[9px] font-bold text-gray-500 uppercase tracking-[0.1em]">
-                                        <div><p className="mb-1 opacity-60">Vol:</p><p className="text-gray-300">1,240 mm³</p></div>
-                                        <div><p className="mb-1 opacity-60">Diam:</p><p className="text-gray-300">12.4 mm</p></div>
-                                        <div><p className="mb-1 opacity-60">Pos:</p><p className="text-gray-300">X: 42, Y: 112</p></div>
-                                    </div>
-                                </div>
-
-                                <div className="p-5 bg-[#1C1C1C] rounded-xl border border-white/5 group cursor-pointer hover:bg-[#222] transition-all">
-                                    <div className="flex justify-between items-center mb-4">
-                                        <h4 className="font-bold text-sm text-gray-400">Nodule B-2</h4>
-                                        <span className="text-[9px] bg-gray-800/50 text-gray-600 px-2 py-0.5 rounded font-black uppercase tracking-tighter">Stable</span>
-                                    </div>
-                                    <div className="grid grid-cols-3 gap-2 text-[9px] font-bold text-gray-500 uppercase tracking-[0.1em]">
-                                        <div><p className="mb-1 opacity-60">Vol:</p><p className="text-gray-300">142 mm³</p></div>
-                                        <div><p className="mb-1 opacity-60">Diam:</p><p className="text-gray-300">4.8 mm</p></div>
-                                        <div><p className="mb-1 opacity-60">Pos:</p><p className="text-gray-300">X: 122, Y: 88</p></div>
-                                    </div>
-                                </div>
+                                ))}
+                                {(!patient.nodules || patient.nodules.length === 0) && (
+                                    <p className="text-xs font-bold text-gray-600 italic">No nodules documented yet.</p>
+                                )}
                             </div>
                         </div>
 
@@ -126,27 +304,45 @@ const PatientDetails = () => {
                                 <PencilSquareIcon className="w-4 h-4 text-gray-700 hover:text-white cursor-pointer" />
                             </div>
 
-                            <div className="flex-1">
-                                <div className="bg-[#1C1C1C] p-5 rounded-xl border border-white/5">
-                                    <div className="flex justify-between items-center mb-3">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-6 h-6 bg-[#401523] rounded-full flex items-center justify-center text-[10px] font-bold"></div>
-                                            <span className="text-xs font-bold text-gray-300">Dr. Chen</span>
+                            <div className="flex-1 space-y-4 max-h-[250px] overflow-y-auto pr-2 custom-scrollbar">
+                                {patient.notes && patient.notes.map((note) => (
+                                    <div key={note.id} className="bg-[#1C1C1C] p-5 rounded-xl border border-white/5">
+                                        <div className="flex justify-between items-center mb-3">
+                                            <div className="flex items-center gap-2">
+                                                <div
+                                                    className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-sm"
+                                                    style={{ backgroundColor: note.doctor?.color || '#be3663' }}
+                                                >
+                                                    {note.doctor?.last_name ? note.doctor.last_name[0] : 'D'}
+                                                </div>
+                                                <span className="text-xs font-bold text-gray-300">Dr. {note.doctor?.last_name || 'System'}</span>
+                                            </div>
+                                            <span className="text-[10px] text-gray-700 font-bold">
+                                                {new Date(note.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                            </span>
                                         </div>
-                                        <span className="text-[10px] text-gray-700 font-bold">2h ago</span>
+                                        <p className="text-xs text-gray-500 leading-relaxed italic font-medium whitespace-pre-wrap">
+                                            "{note.note}"
+                                        </p>
                                     </div>
-                                    <p className="text-xs text-gray-500 leading-relaxed italic font-medium">
-                                        "Nodule A-1 shows suspicious spiculated margins. Volumetric growth of 12% noted."
-                                    </p>
-                                </div>
+                                ))}
+                                {(!patient.notes || patient.notes.length === 0) && (
+                                    <p className="text-xs font-bold text-gray-600 italic">No clinical observations recorded.</p>
+                                )}
                             </div>
 
-                            <div className="mt-8 space-y-4">
+                            <div className="mt-8 space-y-4 pt-4 border-t border-white/5">
                                 <textarea
+                                    value={noteText}
+                                    onChange={(e) => setNoteText(e.target.value)}
                                     placeholder="Type clinical observation..."
-                                    className="w-full bg-[#1A1A1A] border border-white/5 rounded-xl p-4 text-xs outline-none focus:border-[#FE5D26]/20 min-h-[100px] resize-none text-gray-300"
+                                    className="w-full bg-[#1A1A1A] border border-white/5 rounded-xl p-4 text-xs outline-none focus:border-[#FE5D26]/50 min-h-[100px] resize-none text-gray-300 transition-all"
                                 />
-                                <button className="w-full py-4 border border-white/10 rounded-xl text-[10px] font-bold uppercase tracking-[0.2em] hover:bg-white/[0.03] transition-all text-gray-400">
+                                <button 
+                                    onClick={handleAddNote} 
+                                    disabled={!noteText.trim()}
+                                    className="w-full py-4 border border-white/10 rounded-xl text-[10px] font-bold uppercase tracking-[0.2em] bg-white/[0.01] hover:bg-white/[0.03] disabled:opacity-50 disabled:cursor-not-allowed transition-all text-gray-400 hover:text-white"
+                                >
                                     Post Entry
                                 </button>
                             </div>
@@ -154,20 +350,27 @@ const PatientDetails = () => {
                     </div>
                 </div>
 
-                <div className="bg-[#161616]/40 border border-dashed border-white/10 rounded-2xl p-10 flex justify-between items-center group cursor-pointer hover:border-[#FE5D26]/20 transition-all">
+                <label className={`bg-[#161616]/40 border border-dashed ${isUploading ? 'border-[#FE5D26] animate-pulse' : 'border-white/10'} rounded-2xl p-10 flex justify-between items-center group cursor-pointer hover:border-[#FE5D26]/30 transition-all`}>
                     <div className="flex items-center gap-6">
                         <div className="w-14 h-14 bg-[#1C1C1C] rounded-xl flex items-center justify-center border border-white/5 group-hover:text-[#FE5D26] transition-colors">
-                            <ArrowUpTrayIcon className="w-6 h-6 text-gray-500" />
+                            <ArrowUpTrayIcon className={`w-6 h-6 ${isUploading ? 'text-[#FE5D26]' : 'text-gray-500'}`} />
                         </div>
                         <div>
                             <h4 className="font-bold text-lg tracking-tight">Upload CT Scan</h4>
-                            <p className="text-xs text-gray-600 font-medium tracking-tight">Support DICOM, NIfTI files only</p>
+                            <p className="text-xs text-gray-600 font-medium tracking-tight">Support DICOM, NIfTI (.nii, .nii.gz) files only</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2 text-[#FE5D26] font-bold text-[10px] uppercase tracking-widest">
-                        Select Files <ChevronRightIcon className="w-4 h-4" />
+                        {isUploading ? 'Uploading & Processing...' : 'Select Files'} <ChevronRightIcon className="w-4 h-4" />
                     </div>
-                </div>
+                    <input 
+                        type="file" 
+                        className="hidden" 
+                        onChange={handleFileUpload} 
+                        accept=".dcm,.nii,.nii.gz,.zip" 
+                        disabled={isUploading} 
+                    />
+                </label>
             </main >
         </div >
     );

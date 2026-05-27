@@ -1,31 +1,43 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { UserPlusIcon, CalendarIcon, IdentificationIcon, UserGroupIcon, ClockIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { apiFetch } from '../../utils/api';
 
 const CreatePatient = () => {
+    const navigate = useNavigate();
+
     const [formData, setFormData] = useState({
         name: '',
         age: '',
         patient_id: '',
         last_scan: '',
-        doctor_id: '',
         status: 'Pending Upload'
     });
-
-    const doctors = [
-        { id: 1, name: 'Dr. Elena Sterling' },
-        { id: 2, name: 'Dr. Marcus Chen' },
-        { id: 3, name: 'Dr. Sarah Halloway' },
-    ];
 
     const handleChange = (e) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        console.log('Date trimise către baza de date:', formData);
-        alert('Pacient creat cu succes!');
+
+        try {
+            // apiFetch aruncă automat o eroare dacă response.ok este false
+            // Deci nu mai avem nevoie de verificări manuale aici
+            await apiFetch('/patient', {
+                method: 'POST',
+                body: JSON.stringify(formData)
+            });
+
+            alert('Pacient creat cu succes!');
+            navigate('/patients');
+
+        } catch (error) {
+            // În acest punct, 'error.message' va fi mesajul aruncat din api.js
+            console.error('Eroare trimitere date:', error);
+            alert(error.message);
+        }
     };
 
     return (
@@ -86,25 +98,6 @@ const CreatePatient = () => {
                                 className="w-full bg-[#1A1A1A] border border-white/5 rounded-xl py-3 px-4 text-gray-200 outline-none focus:border-[#FE5D26]/50 transition-all pl-11"
                             />
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600 font-bold">#</span>
-                        </div>
-                    </div>
-
-                    <div className="md:col-span-1">
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">Assign Doctor</label>
-                        <div className="relative">
-                            <select
-                                required
-                                name="doctor_id"
-                                value={formData.doctor_id}
-                                onChange={handleChange}
-                                className="w-full bg-[#1A1A1A] border border-white/5 rounded-xl py-3 px-4 text-gray-200 outline-none focus:border-[#FE5D26]/50 transition-all pl-11 appearance-none cursor-pointer"
-                            >
-                                <option value="" disabled>Select Doctor</option>
-                                {doctors.map(doc => (
-                                    <option key={doc.id} value={doc.id}>{doc.name}</option>
-                                ))}
-                            </select>
-                            <UserGroupIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-600" />
                         </div>
                     </div>
 

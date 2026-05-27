@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { UserCircleIcon, UserIcon, ArrowRightOnRectangleIcon } from '@heroicons/react/24/outline';
 
 const Navbar = () => {
     const location = useLocation();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const navigate = useNavigate(); // Definește hook-ul în interiorul componentei
 
     const user = {
-        role: 'admin'
+        role: localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')).role : 'doctor'
     };
 
     const isActive = (path) => location.pathname === path;
@@ -68,13 +69,18 @@ const Navbar = () => {
                                     <UserIcon className="w-4 h-4" />
                                     PROFILE
                                 </Link>
-                                <Link
-                                    to="/"
-                                    className="w-full flex items-center gap-3 px-4 py-3 text-xs font-bold text-red-500 hover:bg-red-500 hover:text-white transition-colors"
+                                <button
+                                    onClick={() => {
+                                        localStorage.removeItem('token');
+                                        localStorage.removeItem('user');
+                                        setIsProfileOpen(false);
+                                        navigate('/');
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-3 text-xs font-bold text-red-500 hover:bg-red-500 hover:text-white transition-colors cursor-pointer"
                                 >
                                     <ArrowRightOnRectangleIcon className="w-4 h-4" />
                                     LOGOUT
-                                </Link>
+                                </button>
                             </div>
                         </>
                     )}

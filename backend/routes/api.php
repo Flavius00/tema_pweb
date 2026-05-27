@@ -1,11 +1,13 @@
 <?php
 
-use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\Api\V1\UserController;
-use App\Http\Controllers\Api\V1\PatientController;
-use App\Http\Controllers\Api\V1\NoteController;
-use App\Http\Controllers\Api\V1\ScanController;
-use App\Http\Controllers\Api\V1\NoduleController;
+declare(strict_types=1);
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\PatientController;
+use App\Http\Controllers\NoteController;
+use App\Http\Controllers\ScanController;
+use App\Http\Controllers\NoduleController;
 use Illuminate\Support\Facades\Route;
 
 /*

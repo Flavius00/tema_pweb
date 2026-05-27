@@ -1,13 +1,30 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { PlusIcon, ChevronLeftIcon, ChevronRightIcon, EllipsisHorizontalIcon } from '@heroicons/react/24/solid';
 import { Link } from 'react-router-dom';
+import { apiFetch } from '../../utils/api'; // Importăm utilitarul API configurat anterior
 
 const ListUsers = () => {
-    const users = [
-        { name: 'Dr. Elena Sterling', email: 'elena.sterling@clinic.com', role: 'Doctor', dept: 'Neurology', status: 'Verified', color: 'bg-[#432525]' },
-        { name: 'Marcus Chen', email: 'm.chen@clinic.com', role: 'Doctor', dept: 'Cardiology', status: 'Pending', color: 'bg-[#4A1F1F]' },
-        { name: 'Sarah Halloway', email: 's.halloway@clinic.com', role: 'Doctor', dept: 'Radiology', status: 'Verified', color: 'bg-[#3E124F]' },
-    ];
+    // 1. Inițializăm state-ul pentru utilizatorii din baza de date
+    const [users, setUsers] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    // 2. Fetch pentru preluarea staff-ului medical (Ruta GET /api/v1/users)
+    useEffect(() => {
+        const fetchUsers = async () => {
+            try {
+                const data = await apiFetch('/users');
+                setUsers(data);
+            } catch (error) {
+                console.error('Eroare la preluarea utilizatorilor:', error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchUsers();
+    }, []);
+
+    if (isLoading) return <div className="text-white text-center p-10 font-bold tracking-widest uppercase text-xs">Loading staff...</div>;
 
     return (
         <div className="min-h-screen bg-[#121212] text-white font-sans px-12 py-10">
@@ -36,38 +53,59 @@ const ListUsers = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {users.map((user, idx) => (
-                            <tr key={idx} className="border-b border-white/5 hover:bg-white/[0.01] transition-all group">
-                                <td className="px-8 py-5">
-                                    <div className="flex items-center gap-4 font-medium">
-                                        <div className={`w-10 h-10 ${user.color} rounded flex items-center justify-center border border-white/5 group-hover:border-[#FE5D26]/30 transition-colors`}>
+                        {users.map((user, idx) => {
+                            // Mapăm statusul de verificare din DB (boolean/tinyint) la string-urile din UI
+                            const isVerified = user.email_verified_at !== null && user.email_verified_at !== undefined;
+                            const userStatus = isVerified ? 'Verified' : 'Pending';
+                            const displayRole = user.role === 'admin' ? 'System Admin' : 'Doctor';
+
+                            return (
+                                <tr key={user.id || idx} className="border-b border-white/5 hover:bg-white/[0.01] transition-all group">
+                                    <td className="px-8 py-5">
+                                        <div className="flex items-center gap-4 font-medium">
+                                            {/* Înlocuim clasa hardcodată user.color cu proprietatea hex din inline style */}
+                                            <div 
+                                                className="w-10 h-10 rounded flex items-center justify-center border border-white/5 group-hover:border-[#FE5D26]/30 transition-colors"
+                                                style={{ backgroundColor: user.color || '#262626' }}
+                                            >
+                                            </div>
+                                            <div>
+                                                {/* Combinăm prenumele și numele din Laravel */}
+                                                <p className="text-sm font-bold text-gray-200">{`${user.first_name} ${user.last_name}`}</p>
+                                                <p className="text-[11px] text-gray-600 mt-0.5">{user.email}</p>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-200">{user.name}</p>
-                                            <p className="text-[11px] text-gray-600 mt-0.5">{user.email}</p>
+                                    </td>
+                                    <td className="px-8 py-5 text-sm text-gray-300 font-medium">{displayRole}</td>
+                                    <td className="px-8 py-5 text-sm text-gray-300 font-medium">{user.department || 'N/A'}</td>
+                                    <td className="px-8 py-5">
+                                        <div className="flex items-center gap-2">
+                                            <div className={`w-1.5 h-1.5 rounded-full ${userStatus === 'Verified' ? 'bg-[#4FA5E8]' : 'bg-[#FE5D26] animate-pulse'}`} />
+                                            <span className={`text-xs font-bold uppercase tracking-tighter ${userStatus === 'Verified' ? 'text-[#4FA5E8]' : 'text-[#FE5D26]'}`}>
+                                                {userStatus}
+                                            </span>
                                         </div>
-                                    </div>
-                                </td>
-                                <td className="px-8 py-5 text-sm text-gray-300 font-medium">{user.role}</td>
-                                <td className="px-8 py-5 text-sm text-gray-300 font-medium">{user.dept}</td>
-                                <td className="px-8 py-5">
-                                    <div className="flex items-center gap-2">
-                                        <div className={`w-1.5 h-1.5 rounded-full ${user.status === 'Verified' ? 'bg-[#4FA5E8]' : 'bg-[#FE5D26] animate-pulse'}`} />
-                                        <span className={`text-xs font-bold uppercase tracking-tighter ${user.status === 'Verified' ? 'text-[#4FA5E8]' : 'text-[#FE5D26]'}`}>
-                                            {user.status}
-                                        </span>
-                                    </div>
-                                </td>
-                                <td className="px-8 py-5 text-right">
-                                    <EllipsisHorizontalIcon className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white transition-colors inline-block" />
+                                    </td>
+                                    <td className="px-8 py-5 text-right">
+                                        <EllipsisHorizontalIcon className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white transition-colors inline-block" />
+                                    </td>
+                                </tr>
+                            );
+                        })}
+
+                        {users.length === 0 && (
+                            <tr>
+                                <td colSpan="5" className="px-8 py-10 text-center text-gray-600 text-sm font-bold">
+                                    No medical staff registered yet.
                                 </td>
                             </tr>
-                        ))}
+                        )}
                     </tbody>
                 </table>
 
                 <div className="px-8 py-5 flex justify-between items-center bg-[#141414]/50">
-                    <p className="text-[11px] text-gray-600 font-bold tracking-tight">3 of 3 users</p>
+                    {/* Actualizăm numărul total în mod dinamic */}
+                    <p className="text-[11px] text-gray-600 font-bold tracking-tight">{users.length} of {users.length} users</p>
                     <div className="flex items-center gap-3 text-[11px] font-bold">
                         <ChevronLeftIcon className="w-4 h-4 text-gray-700 cursor-not-allowed" />
                         <span className="bg-[#FE5D26] text-white px-2.5 py-1 rounded cursor-pointer shadow-lg shadow-[#FE5D26]/20">1</span>

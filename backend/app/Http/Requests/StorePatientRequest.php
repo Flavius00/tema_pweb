@@ -18,6 +18,8 @@ class StorePatientRequest extends FormRequest
             'name' => 'required|string|min:3|max:255',
             'age' => 'required|integer|min:18|max:120',
             'patient_id' => 'required|string|unique:patients,patient_id',
+            'status' => 'nullable|string|in:Pending Upload, Processing, Completed',
+            'last_scan' => 'nullable|date',
         ];
     }
 }

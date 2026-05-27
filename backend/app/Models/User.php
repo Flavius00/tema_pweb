@@ -67,18 +67,6 @@ class User extends Authenticatable implements JWTSubject
 
 
     /**
-     * The method generates a random color and assigns it to the user when a new user model is created
-     *
-     * @return void
-     */
-    protected static function booted(): void
-    {
-        static::creating(function (User $user) {
-            $user->color = '#' . str_pad(dechex(mt_rand(0, 0xFFFFFF)), 6, '0', STR_PAD_LEFT);
-        });
-    }
-
-    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

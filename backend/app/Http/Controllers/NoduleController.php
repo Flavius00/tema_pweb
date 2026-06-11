@@ -29,11 +29,11 @@ class NoduleController extends Controller
                 'risk_status' => $nodule->risk_status,
                 'volume'      => $nodule->volume,
                 'diameter'    => $nodule->diameter,
-                'coordinates' => $nodule->coordinates,
+                'coordonates' => $nodule->coordonates,
                 'confidence'  => $nodule->confidence,
                 'contrast'    => $nodule->contrast,
                 'thickness'   => $nodule->thickness,
-                'gif_url'     => $nodule->gif_path ? asset(Storage::url($nodule->gif_path)) : null,
+                'gif_url'     => 'C:/Users/Flavius/Documents/PWEB/clinical_curator/ai_engine/output/' . $nodule->scan_id,
                 'created_at'  => $nodule->created_at,
             ];
         });
@@ -64,11 +64,11 @@ class NoduleController extends Controller
                 'risk_status' => $nodule->risk_status,
                 'volume'      => $nodule->volume,
                 'diameter'    => $nodule->diameter,
-                'coordinates' => $nodule->coordinates,
+                'coordonates' => $nodule->coordonates,
                 'confidence'  => $nodule->confidence,
                 'contrast'    => $nodule->contrast,
                 'thickness'   => $nodule->thickness,
-                'gif_url'     => $nodule->gif_path ? asset(Storage::url($nodule->gif_path)) : null,
+                'gif_url'     => 'C:/Users/Flavius/Documents/PWEB/clinical_curator/ai_engine/output/' . $nodule->scan_id,
             ]
         ], 200);
     }
@@ -89,11 +89,11 @@ class NoduleController extends Controller
             'risk_status' => $validated['risk_status'] ?? 'unknown',
             'volume'      => $validated['volume'] ?? null,
             'diameter'    => $validated['diameter'] ?? null,
-            'coordinates' => $validated['coordinates'],
+            'coordonates' => $validated['coordonates'],
             'confidence'  => $validated['confidence'] ?? null,
             'contrast'    => $validated['contrast'] ?? null,
             'thickness'   => $validated['thickness'] ?? null,
-            'gif_path'    => $validated['gif_path'] ?? null,
+            'gif_url'     => $validated['gif_url'] ?? null,
         ]);
 
         return response()->json([

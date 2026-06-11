@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('coordonates');
             $table->string('confidance');
             $table->string('contrast')->default('Ultravist');
+            $table->string('gif_url');
             $table->timestamps();
         });
     }

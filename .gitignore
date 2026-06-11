@@ -1,0 +1,12 @@
+# Ignora modelele AI si checkpoint-urile
+/ai_engine/checkpoint/
+*.safetensors
+*.pt
+
+# Ignora volumele si scanarile procesate
+/ai_engine/output/
+*.npy
+*.raw
+
+# Ignora scanarile stocate local de backend
+/backend/storage/app/private/scans/

@@ -62,7 +62,7 @@ const Navbar = () => {
 
                             <div className="absolute right-0 mt-3 w-48 bg-[#1A1A1A] border border-white/10 rounded-xl shadow-2xl py-2 z-10 overflow-hidden animate-in fade-in zoom-in duration-200">
                                 <Link
-                                    to="/dashboard"
+                                    to={`/users/edit/${JSON.parse(localStorage.getItem('user')).id}`}
                                     className="flex items-center gap-3 px-4 py-3 text-xs font-bold text-gray-400 hover:bg-[#FE5D26] hover:text-white transition-colors border-b border-white/5"
                                     onClick={() => setIsProfileOpen(false)}
                                 >

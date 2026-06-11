@@ -10,6 +10,7 @@ import ListPatients from './pages/patient/ListPatients';
 import PatientDetails from './pages/patient/PatientDetails';
 import ListUsers from './pages/users/ListUsers';
 import CreatePatient from './pages/patient/CreatePatient';
+import UpdateUser from './pages/users/UpdateUser';
 
 const NavbarLayout = () => (
   <div className="min-h-screen bg-[#121212] pt-20">
@@ -32,6 +33,7 @@ function App() {
           <Route path="/users" element={<ListUsers />} />
           <Route path="/patients" element={<ListPatients />} />
           <Route path="/patients/create" element={<CreatePatient />} />
+          <Route path="/users/edit/:id" element={<UpdateUser />} />
         </Route>
 
         <Route path="/" element={<Navigate to="/home" />} />

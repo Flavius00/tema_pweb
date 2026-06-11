@@ -9,19 +9,23 @@ import {
     XMarkIcon,
     PlusIcon,
     MinusIcon,
-    ChevronLeftIcon
+    ChevronLeftIcon,
+    SparklesIcon
 } from '@heroicons/react/24/outline';
 import { apiFetch } from '../../utils/api';
+import ReactMarkdown from 'react-markdown';
 
 const PatientDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const [patient, setPatient] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
-    
+
+    const doctor = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null;
+
     // Stări pentru galerie
     const [currentGifIndex, setCurrentGifIndex] = useState(0);
-    
+
     // Stări pentru Modal Zoom
     const [isZoomModalOpen, setIsZoomModalOpen] = useState(false);
     const [zoomLevel, setZoomLevel] = useState(1);
@@ -29,6 +33,27 @@ const PatientDetails = () => {
     // Stări pentru formulare (notițe / upload)
     const [noteText, setNoteText] = useState('');
     const [isUploading, setIsUploading] = useState(false);
+
+    const [aiSummary, setAiSummary] = useState('');
+    const [isLoadingAi, setIsLoadingAi] = useState(false);
+    const [aiError, setAiError] = useState('');
+
+    const handleGenerateAiSummary = async () => {
+        setIsLoadingAi(true);
+        setAiError('');
+        try {
+            // Apelăm direct API-ul folosind funcția ta, care adaugă automat token-ul și `/api/v1`
+            const data = await apiFetch(`/patients/${id}/ai-summary`);
+
+            // `data` va fi exact JSON-ul returnat de backend
+            setAiSummary(data.summary);
+        } catch (error) {
+            // Folosim mesajul de eroare aruncat de `throw new Error(...)` din apiFetch-ul tău
+            setAiError(error.message || 'Eroare la generarea rezumatului AI.');
+        } finally {
+            setIsLoadingAi(false);
+        }
+    };
 
     const fetchPatientData = async () => {
         try {
@@ -60,36 +85,70 @@ const PatientDetails = () => {
     };
 
     const handleFileUpload = async (event) => {
-        const file = event.target.files[0];
-        if (!file) return;
+        const files = event.target.files;
+        if (!files || files.length === 0) return;
+
+        // Validare: Trebuie să fie exact 2 fișiere
+        if (files.length !== 2) {
+            alert('Please select exactly 2 files: one .mhd file and its corresponding .raw file.');
+            return;
+        }
+
+        let mhdFile = null;
+        let rawFile = null;
+
+        // Identificăm fișierele după extensie
+        for (let i = 0; i < files.length; i++) {
+            if (files[i].name.toLowerCase().endsWith('.mhd')) mhdFile = files[i];
+            if (files[i].name.toLowerCase().endsWith('.raw')) rawFile = files[i];
+        }
+
+        // Verificăm dacă avem perechea completă
+        if (!mhdFile || !rawFile) {
+            alert('Validation failed: You must select one .mhd file and one .raw file.');
+            return;
+        }
+
+        // Verificăm dacă numele fișierelor se potrivesc (opțional, dar recomandat clinic)
+        const mhdBaseName = mhdFile.name.substring(0, mhdFile.name.lastIndexOf('.'));
+        const rawBaseName = rawFile.name.substring(0, rawFile.name.lastIndexOf('.'));
+        if (mhdBaseName !== rawBaseName) {
+            alert('Warning: The filenames do not match. Ensure they belong to the same CT scan.');
+            return;
+        }
 
         setIsUploading(true);
         const formData = new FormData();
-        formData.append('ct_file', file);
         formData.append('patient_id', id);
+        formData.append('mhd_file', mhdFile);
+        formData.append('raw_file', rawFile);
 
         try {
             await apiFetch('/scans/upload', {
                 method: 'POST',
-                body: formData, // fetch va seta automat Content-Type la multipart/form-data
+                body: formData,
             });
-            alert('Volumul CT a fost salvat. Procesarea a început.');
+            alert('Both CT components uploaded successfully. AI processing started.');
             fetchPatientData();
         } catch (err) {
-            alert('Eroare la încărcare: ' + err.message);
+            alert('Upload error: ' + err.message);
         } finally {
             setIsUploading(false);
+            // Resetăm input-ul pentru a permite re-upload-ul aceleiași imagini dacă e nevoie
+            event.target.value = null;
         }
     };
 
     // Obținem doar nodulii care au un GIF generat
-    const validGifs = patient?.nodules?.filter(n => n.gif_path) || [];
-    
+    const validGifs = patient?.nodules?.filter(n => n.gif_url) || [];
+    console.log('Valid GIFs for this patient:', validGifs);
+
     // Funcție utilitară pentru a construi URL-ul imaginii din backend
     const getImageUrl = (path) => {
         if (!path) return '';
         if (path.startsWith('http')) return path;
-        return `http://localhost:8000/storage/${path.replace('public/', '')}`;
+
+        return `http://localhost:8000/api/render-gif?path=${encodeURIComponent(path)}`;
     };
 
     const handlePrevGif = () => {
@@ -131,11 +190,11 @@ const PatientDetails = () => {
                                 <XMarkIcon className="w-6 h-6" />
                             </button>
                         </div>
-                        
+
                         {/* Container cu overflow pentru scroll când e dat zoom in */}
                         <div className="w-full h-full overflow-auto flex items-center justify-center">
-                            <img 
-                                src={getImageUrl(validGifs[currentGifIndex].gif_path)} 
+                            <img
+                                src={getImageUrl(validGifs[currentGifIndex].gif_url)}
                                 alt={`Nodul ${currentGifIndex + 1}`}
                                 style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'center center', transition: 'transform 0.2s ease-out' }}
                                 className="max-w-4xl max-h-[80vh] object-contain rounded-xl shadow-2xl"
@@ -171,11 +230,8 @@ const PatientDetails = () => {
                     </div>
 
                     <div className="flex gap-3">
-                        <button onClick={() => navigate('/patients')} className="px-6 py-3.5 bg-[#1A1A1A] border border-white/5 rounded-xl text-xs font-bold hover:bg-[#222] transition-all text-gray-300">
+                        <button onClick={() => navigate('/patients')} className="px-6 py-3.5 bg-[#FE5D26] border border-white/5 hover:bg-[#e45222] rounded-xl text-xs font-bold hover:bg-[#222] transition-all text-gray-300">
                             Back to List
-                        </button>
-                        <button className="px-7 py-3.5 bg-[#FE5D26] rounded-xl text-xs font-bold hover:bg-[#e45222] transition-all shadow-lg shadow-[#FE5D26]/10">
-                            Download Report
                         </button>
                     </div>
                 </div>
@@ -190,9 +246,7 @@ const PatientDetails = () => {
                                     <h3 className="text-xl font-bold tracking-tight">Anatomical Mapping</h3>
                                 </div>
                                 <div className="flex gap-2">
-                                    <button className="p-2.5 bg-[#1C1C1C] border border-white/10 rounded-lg text-gray-500 hover:text-white transition-colors cursor-not-allowed">
-                                        <ArrowsPointingOutIcon className="w-5 h-5" />
-                                    </button>
+
                                     {/* Butonul de Lupa deschide modalul de zoom */}
                                     <button onClick={openZoomModal} className="p-2.5 bg-[#1C1C1C] border border-white/10 rounded-lg text-gray-500 hover:text-[#FE5D26] transition-colors">
                                         <MagnifyingGlassIcon className="w-5 h-5" />
@@ -210,12 +264,12 @@ const PatientDetails = () => {
                                                 <ChevronLeftIcon className="w-6 h-6" />
                                             </button>
                                         )}
-                                        
+
                                         <div className="w-full h-full flex flex-col items-center justify-center cursor-zoom-in" onClick={openZoomModal}>
-                                            <img 
-                                                src={getImageUrl(validGifs[currentGifIndex].gif_path)} 
-                                                alt="Nodul Segmentat" 
-                                                className="max-h-full max-w-full object-contain rounded-xl shadow-lg border border-white/5" 
+                                            <img
+                                                src={getImageUrl(validGifs[currentGifIndex].gif_url)}
+                                                alt="Nodul Segmentat"
+                                                className="max-h-full max-w-full object-contain rounded-xl shadow-lg border border-white/5"
                                             />
                                             <div className="mt-4 flex gap-2">
                                                 {validGifs.map((_, i) => (
@@ -248,8 +302,8 @@ const PatientDetails = () => {
                             </div>
                             <div className="text-gray-500 tracking-tighter">
                                 AI Confidence: <span className="text-white">
-                                    {validGifs.length > 0 && validGifs[currentGifIndex].confidence 
-                                        ? `${(validGifs[currentGifIndex].confidence * 100).toFixed(1)}%` 
+                                    {validGifs.length > 0 && validGifs[currentGifIndex].confidance
+                                        ? `${(validGifs[currentGifIndex].confidance * 100).toFixed(1)}%`
                                         : 'N/A'}
                                 </span>
                             </div>
@@ -266,15 +320,15 @@ const PatientDetails = () => {
 
                             <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                 {patient.nodules && patient.nodules.map((nodule, index) => (
-                                    <div 
-                                        key={nodule.id} 
+                                    <div
+                                        key={nodule.id}
                                         onClick={() => {
                                             // Când dai click pe inventar, schimbă și imaginea din stânga
                                             const gifIndex = validGifs.findIndex(g => g.id === nodule.id);
                                             if (gifIndex !== -1) setCurrentGifIndex(gifIndex);
                                         }}
-                                        className={`p-5 bg-[#1C1C1C] rounded-xl border border-white/5 group cursor-pointer hover:bg-[#222] transition-all 
-                                        ${nodule.risk_status === 'high' ? 'border-l-4 border-l-[#FE5D26]' : ''} 
+                                        className={`p-5 bg-[#1C1C1C] rounded-xl border border-white/5 group cursor-pointer hover:bg-[#222] transition-all
+                                        ${nodule.risk_status === 'high' ? 'border-l-4 border-l-[#FE5D26]' : ''}
                                         ${validGifs[currentGifIndex]?.id === nodule.id ? 'ring-1 ring-[#FE5D26]/50 bg-[#222]' : ''}`}
                                     >
                                         <div className="flex justify-between items-center mb-4">
@@ -288,7 +342,7 @@ const PatientDetails = () => {
                                         <div className="grid grid-cols-3 gap-2 text-[9px] font-bold text-gray-500 uppercase tracking-[0.1em]">
                                             <div><p className="mb-1 opacity-60">Vol:</p><p className="text-gray-300">{nodule.volume || '--'} mm³</p></div>
                                             <div><p className="mb-1 opacity-60">Diam:</p><p className="text-gray-300">{nodule.diameter || '--'} mm</p></div>
-                                            <div><p className="mb-1 opacity-60">Pos:</p><p className="text-gray-300 truncate" title={nodule.coordinates}>{nodule.coordinates || 'N/A'}</p></div>
+                                            <div><p className="mb-1 opacity-60">Pos:</p><p className="text-gray-300 truncate" title={nodule.coordonates}>{nodule.coordonates || 'N/A'}</p></div>
                                         </div>
                                     </div>
                                 ))}
@@ -301,7 +355,6 @@ const PatientDetails = () => {
                         <div className="bg-[#161616] rounded-2xl border border-white/5 p-10 flex flex-col flex-1">
                             <div className="flex justify-between items-center mb-8">
                                 <p className="text-[10px] font-bold text-gray-600 uppercase tracking-[0.2em]">Clinical Notes</p>
-                                <PencilSquareIcon className="w-4 h-4 text-gray-700 hover:text-white cursor-pointer" />
                             </div>
 
                             <div className="flex-1 space-y-4 max-h-[250px] overflow-y-auto pr-2 custom-scrollbar">
@@ -311,11 +364,11 @@ const PatientDetails = () => {
                                             <div className="flex items-center gap-2">
                                                 <div
                                                     className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-sm"
-                                                    style={{ backgroundColor: note.doctor?.color || '#be3663' }}
+                                                    style={{ backgroundColor: doctor?.color || '#be3663' }}
                                                 >
-                                                    {note.doctor?.last_name ? note.doctor.last_name[0] : 'D'}
+                                                    {doctor?.last_name ? doctor.last_name[0] : 'D'}
                                                 </div>
-                                                <span className="text-xs font-bold text-gray-300">Dr. {note.doctor?.last_name || 'System'}</span>
+                                                <span className="text-xs font-bold text-gray-300">Dr. {doctor?.last_name || 'System'}</span>
                                             </div>
                                             <span className="text-[10px] text-gray-700 font-bold">
                                                 {new Date(note.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -338,8 +391,8 @@ const PatientDetails = () => {
                                     placeholder="Type clinical observation..."
                                     className="w-full bg-[#1A1A1A] border border-white/5 rounded-xl p-4 text-xs outline-none focus:border-[#FE5D26]/50 min-h-[100px] resize-none text-gray-300 transition-all"
                                 />
-                                <button 
-                                    onClick={handleAddNote} 
+                                <button
+                                    onClick={handleAddNote}
                                     disabled={!noteText.trim()}
                                     className="w-full py-4 border border-white/10 rounded-xl text-[10px] font-bold uppercase tracking-[0.2em] bg-white/[0.01] hover:bg-white/[0.03] disabled:opacity-50 disabled:cursor-not-allowed transition-all text-gray-400 hover:text-white"
                                 >
@@ -357,20 +410,76 @@ const PatientDetails = () => {
                         </div>
                         <div>
                             <h4 className="font-bold text-lg tracking-tight">Upload CT Scan</h4>
-                            <p className="text-xs text-gray-600 font-medium tracking-tight">Support DICOM, NIfTI (.nii, .nii.gz) files only</p>
+                            <p className="text-xs text-gray-600 font-medium tracking-tight">Support MHD, RAW files only</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2 text-[#FE5D26] font-bold text-[10px] uppercase tracking-widest">
                         {isUploading ? 'Uploading & Processing...' : 'Select Files'} <ChevronRightIcon className="w-4 h-4" />
                     </div>
-                    <input 
-                        type="file" 
-                        className="hidden" 
-                        onChange={handleFileUpload} 
-                        accept=".dcm,.nii,.nii.gz,.zip" 
-                        disabled={isUploading} 
+                    <input
+                        type="file"
+                        multiple // Permite selectarea mai multor fișiere în fereastra de Windows
+                        className="hidden"
+                        onChange={handleFileUpload}
+                        accept=".mhd,.raw"
+                        disabled={isUploading}
                     />
                 </label>
+
+                {/* Secțiunea AI integrată în tema dark */}
+                <div className="mt-8 bg-[#161616] rounded-2xl border border-white/5 p-10">
+                    <div className="flex justify-between items-start md:items-center flex-col md:flex-row gap-4 mb-8">
+                        <div>
+                            <p className="text-[10px] font-bold text-[#FE5D26] uppercase tracking-[0.2em] mb-1.5">
+                                Sistem Inteligent (LLAMA 3)
+                            </p>
+                            <h3 className="text-xl font-bold tracking-tight text-white">
+                                Rezumat Clinic AI
+                            </h3>
+                            <p className="mt-2 text-xs text-gray-500 font-medium">
+                                Generează un raport automatizat pe baza volumelor nodulilor și a notițelor medicale.
+                            </p>
+                        </div>
+
+                        <button
+                            onClick={handleGenerateAiSummary}
+                            disabled={isLoadingAi}
+                            className={`px-6 py-3.5 border rounded-xl text-xs font-bold uppercase tracking-widest transition-all ${
+                                isLoadingAi
+                                    ? 'bg-[#1C1C1C] border-white/5 text-gray-600 cursor-not-allowed animate-pulse'
+                                    : 'bg-[#FE5D26] border-white/5 text-gray-200 hover:bg-[#e45222] hover:text-white'
+                            }`}
+                        >
+                            {isLoadingAi ? 'Se analizează...' : 'Generează Raport AI'}
+                        </button>
+                    </div>
+
+                    {/* Mesaj de eroare */}
+                    {aiError && (
+                        <div className="px-5 py-4 bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold rounded-xl mb-4">
+                            {aiError}
+                        </div>
+                    )}
+
+                    {/* Rezultatul generat */}
+                    {aiSummary && (
+                        <div className="p-6 md:p-8 bg-[#1A1A1A] rounded-xl border border-white/5 relative group">
+                            {/* Un mic icon decorativ sus în dreapta */}
+                            <div className="absolute top-6 right-6 opacity-20 group-hover:opacity-100 transition-opacity">
+                                <SparklesIcon className="w-5 h-5 text-[#FE5D26]" />
+                            </div>
+
+                            {/* Am adăugat <ReactMarkdown> aici */}
+                            <div className="prose prose-invert max-w-none text-sm text-gray-300 leading-relaxed font-medium">
+                                <ReactMarkdown>
+                                    {aiSummary}
+                                </ReactMarkdown>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                {/* End Secțiune AI */}
+
             </main >
         </div >
     );

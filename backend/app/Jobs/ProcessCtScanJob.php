@@ -11,29 +11,43 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\Process\Process;
-use Symfony\Component\Process\Exception\ProcessFailedException;
 
 class ProcessCtScanJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    /**
-     * Crează o nouă instanță de Job.
-     */
+    public $timeout = 600; // Timeout de 10 minute pentru job
+
     public function __construct(
         protected Scan $scan,
     ) {}
 
-    /**
-     * Execuția efectivă a Jobului în fundal.
-     */
     public function handle(): void
     {
-        $filePath = storage_path('app/private/' . $this->scan->file_path);
-        $scriptPath = base_path('ai_engine/predict.py');
+        // 1. Căile din perspectiva WSL (Linux)
+        $linuxFilePath = storage_path('app/private/' . $this->scan->file_path);
+        $windowsScriptPath = 'C:\Users\Flavius\Documents\PWEB\clinical_curator\ai_engine\predict.py';
 
-        $process = new Process(['python3', $scriptPath, '--scan_id', $this->scan->id, '--file_path', $filePath]);
-        $process->setTimeout(300);
+        // 2. Traducem căile în format de Windows folosind utilitarul 'wslpath -w'
+        // Deoarece python.exe este o aplicație de Windows, are nevoie de căi de Windows
+        $windowsFilePath = trim(shell_exec("wslpath -w " . escapeshellarg($linuxFilePath)));
+
+        // 3. Calea din WSL către executabilul Python din mediul tău de Conda din Windows
+        // În WSL, partiția C: este montată în /mnt/c/
+        // Înlocuiește 'NumeleTău' și 'mediu_ai' cu valorile tale reale
+        $pythonWindowsExe = '/mnt/c/Users/Flavius/AppData/Local/Programs/Python/Python310/python.exe';
+
+        // 4. Construim procesul pentru Symfony
+        $process = new Process([
+            $pythonWindowsExe,
+            $windowsScriptPath,
+            '--scan_id',
+            $this->scan->id,
+            '--file_path',
+            $windowsFilePath
+        ]);
+
+        $process->setTimeout(300000); // Timeout de 5 minute pentru procesul Python
 
         try {
             $process->mustRun();
@@ -53,24 +67,24 @@ class ProcessCtScanJob implements ShouldQueue
                     'risk_status'  => $noduleData['risk_status'] ?? 'unknown',
                     'volume'       => $noduleData['volume'] ?? null,
                     'diameter'     => $noduleData['diameter'] ?? null,
-                    'coordinates'  => is_array($noduleData['coordinates']) ? json_encode($noduleData['coordinates']) : $noduleData['coordinates'],
-                    'confidence'   => $noduleData['confidence'] ?? null,
+                    'coordonates'  => is_array($noduleData['coordonates']) ? json_encode($noduleData['coordonates']) : $noduleData['coordonates'],
+                    'confidance'   => $noduleData['confidence'] ?? null,
                     'contrast'     => $noduleData['contrast'] ?? null,
                     'thickness'    => $noduleData['thickness'] ?? null,
-                    'gif_path'     => $noduleData['gif_path'] ?? null,
+                    'gif_url'     => $noduleData['gif_url'] ?? null,
                 ]);
             }
 
             $this->scan->update(['status' => 'completed']);
-            Log::info("Scanarea ID {$this->scan->id} a fost procesată cu succes. Toți nodulii și GIF-urile aferente au fost salvate.");
-            // Actualizăm starea pacientului pe baza noilor rezultate AI
+            Log::info("Scanarea ID {$this->scan->id} a fost procesată cu succes via Windows Conda.");
+
             $this->scan->patient->update([
                 'last_scan' => now(),
                 'status' => count($result['nodules']) > 0 ? 'Action Required' : 'No Nodules Detected'
             ]);
-        } catch (ProcessFailedException | \Exception $exception) {
+        } catch (\Exception $exception) {
             $this->scan->update(['status' => 'failed']);
-            Log::error("Eroare la procesarea AI pentru scanarea ID {$this->scan->id}: " . $exception->getMessage());
+            Log::error("Eroare la procesarea AI în Windows din WSL pentru scanarea ID {$this->scan->id}: " . $exception->getMessage());
         }
     }
 }

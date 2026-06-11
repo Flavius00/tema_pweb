@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Http\Requests;
@@ -27,7 +28,7 @@ class StoreUserRequest extends FormRequest
             'username'   => 'required|string|regex:/^[a-zA-Z0-9._]+$/|min:3|unique:users,username',
             'email'      => 'required|email|unique:users,email',
             'password'   => 'required|string|min:6',
-            'role'       => 'required|string|in:doctor, admin',
+            'role'       => 'required|string|in:doctor,admin',
             'department' => 'nullable|string|max:255',
         ];
     }

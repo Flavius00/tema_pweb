@@ -27,11 +27,11 @@ class StoreNoduleRequest extends FormRequest
             'risk_status'  => 'nullable|string|max:255',
             'volume'       => 'nullable|string|max:255',
             'diameter'     => 'nullable|string|max:255',
-            'coordinates'  => 'required|string', // ex: "[124, 256, 42]"
+            'coordonates'  => 'required|string', // ex: "[124, 256, 42]"
             'confidence'   => 'nullable|string|max:255',
             'contrast'     => 'nullable|string|max:255',
             'thickness'    => 'nullable|string|max:255',
-            'gif_path'     => 'nullable|string|max:255',
+            'gif_url'     => 'nullable|string|max:255',
         ];
     }
 

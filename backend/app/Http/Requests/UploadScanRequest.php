@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Http\Requests;
@@ -16,7 +17,8 @@ class UploadScanRequest extends FormRequest
     {
         return [
             'patient_id' => 'required|exists:patients,id',
-            'ct_file' => 'required|file|mimes:raw,mhd,dcm|max:204800',
+            'mhd_file'   => 'required|file',
+            'raw_file'   => 'required|file',
         ];
     }
 }

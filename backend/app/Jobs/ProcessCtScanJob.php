@@ -59,19 +59,27 @@ class ProcessCtScanJob implements ShouldQueue
                 throw new \Exception("Scriptul Python nu a returnat un format JSON valid. Output: " . $output);
             }
 
+            // predict.py semnalează o eroare internă chiar și cu exit 0 în unele
+            // cazuri; tratăm explicit statusul returnat.
+            if (($result['status'] ?? 'success') === 'error') {
+                throw new \Exception("Eroare în pipeline-ul AI: " . ($result['message'] ?? 'necunoscută'));
+            }
+
             foreach ($result['nodules'] as $noduleData) {
                 Nodule::create([
                     'scan_id'      => $this->scan->id,
                     'patient_id'   => $this->scan->patient_id,
-                    'nodule_name'  => $noduleData['nodule_name'],
+                    'nodule_name'  => $noduleData['nodule_name'] ?? 'Nodule',
                     'risk_status'  => $noduleData['risk_status'] ?? 'unknown',
                     'volume'       => $noduleData['volume'] ?? null,
                     'diameter'     => $noduleData['diameter'] ?? null,
                     'coordonates'  => is_array($noduleData['coordonates']) ? json_encode($noduleData['coordonates']) : $noduleData['coordonates'],
                     'confidance'   => $noduleData['confidence'] ?? null,
-                    'contrast'     => $noduleData['contrast'] ?? null,
-                    'thickness'    => $noduleData['thickness'] ?? null,
-                    'gif_url'     => $noduleData['gif_url'] ?? null,
+                    // coloana contrast este NOT NULL (default 'Ultravist'); nu
+                    // trimitem niciodată null.
+                    'contrast'     => $noduleData['contrast'] ?? 'Ultravist',
+                    // coloana gif_url este NOT NULL; folosim string gol ca fallback.
+                    'gif_url'      => $noduleData['gif_url'] ?? '',
                 ]);
             }
 
